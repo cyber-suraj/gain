@@ -901,7 +901,11 @@ export class AnnotationPipelineComponent implements OnInit, OnDestroy, AfterView
   }
 
   private autoScroll(): void {
-    const editor = this.pipelineEditorRef['_editor'];
+    const editor = this.pipelineEditorRef?.['_editor'];
+    if (!editor) {
+      return;
+    }
+
     const contentChangeDisposable = editor.onDidChangeModelContent(() => {
       editor.revealLine(editor.getModel().getLineCount(), 1);
       contentChangeDisposable.dispose();

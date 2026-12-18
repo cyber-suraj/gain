@@ -1778,6 +1778,45 @@ describe('AnnotationPipelineComponent', () => {
       });
   });
 
+  it('should append the new annotator even when Monaco is not initialized', () => {
+    component.selectedPipeline = mockPipelines[2];
+    component.currentPipelineText = 'existing\n';
+    Object.assign(component.pipelineEditorRef, { _editor: undefined });
+    vi.spyOn(mockMatDialogRef, 'afterClosed').mockReturnValueOnce(of('new annotator'));
+
+    component.openAnnotatorFormModal();
+
+    expect(component.currentPipelineText).toBe('existing\nnew annotator');
+    expect(pipelineStateService.currentPipelineText()).toBe('existing\nnew annotator');
+  });
+
+  it('should scroll to the last line after the next Monaco content change', () => {
+    component.selectedPipeline = mockPipelines[2];
+    const dispose = vi.fn();
+    const revealLine = vi.fn();
+    const onDidChangeModelContent = vi.fn<(_listener: () => void) => { dispose: () => void }>(
+      () => ({ dispose: dispose })
+    );
+    Object.assign(component.pipelineEditorRef, {
+      _editor: {
+        onDidChangeModelContent: onDidChangeModelContent,
+        getModel: (): { getLineCount: () => number } => ({ getLineCount: () => 12 }),
+        revealLine: revealLine,
+        dispose: vi.fn(),
+      },
+    });
+    vi.spyOn(mockMatDialogRef, 'afterClosed').mockReturnValueOnce(of('new annotator'));
+
+    component.openAnnotatorFormModal();
+
+    expect(onDidChangeModelContent).toHaveBeenCalledTimes(1);
+    expect(revealLine).not.toHaveBeenCalled();
+    const [onContentChange] = onDidChangeModelContent.mock.calls[0];
+    onContentChange();
+    expect(revealLine).toHaveBeenCalledWith(12, 1);
+    expect(dispose).toHaveBeenCalledTimes(1);
+  });
+
   describe('without a pipeline id', () => {
     function buttonByText(container: string, text: string): HTMLButtonElement {
       const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
